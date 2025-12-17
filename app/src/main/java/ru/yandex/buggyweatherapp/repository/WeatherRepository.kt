@@ -10,6 +10,9 @@ import ru.yandex.buggyweatherapp.api.RetrofitInstance
 import ru.yandex.buggyweatherapp.model.Location
 import ru.yandex.buggyweatherapp.model.WeatherData
 import java.util.Date
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
 
 class WeatherRepository {
     
@@ -18,33 +21,35 @@ class WeatherRepository {
     
     
     private var cachedWeatherData: WeatherData? = null
-    
-    
-    fun getWeatherData(location: Location, callback: (WeatherData?, Exception?) -> Unit) {
-        
-        val call = weatherApi.getCurrentWeather(location.latitude, location.longitude)
-        
-        
-        try {
-            
-            val response = call.execute()
-            
-            if (response.isSuccessful) {
-                val weatherData = parseWeatherData(response.body()!!, location)
-                cachedWeatherData = weatherData
-                callback(weatherData, null)
-            } else {
-                
-                callback(null, Exception("API Error: ${response.code()}"))
+
+
+    suspend fun getWeatherData(location: Location) = suspendCoroutine { continuation ->
+        val call = weatherApi.getCurrentWeather(location.latitude, location.longitude).enqueue(object : Callback<JsonObject> {
+            override fun onResponse(
+                call: Call<JsonObject?>,
+                response: Response<JsonObject?>
+            ) {
+                if (response.isSuccessful) {
+                    val weatherData = parseWeatherData(response.body()!!, location)
+                    cachedWeatherData = weatherData
+                    continuation.resume(weatherData)
+                } else {
+                    val e = Exception("API Error: ${response.code()}")
+                    continuation.resumeWithException(e)
+                    Log.e("WeatherRepository", "Error fetching weather", e)
+                }
+
+
             }
-        } catch (e: Exception) {
-            
-            Log.e("WeatherRepository", "Error fetching weather", e)
-            callback(null, e)
-        }
+
+            override fun onFailure(call: Call<JsonObject?>, e: Throwable) {
+                continuation.resumeWithException(e)
+                Log.e("WeatherRepository", "Error fetching weather", e)
+            }
+        })
     }
-    
-    fun getWeatherByCity(cityName: String, callback: (WeatherData?, Exception?) -> Unit) {
+
+    suspend fun getWeatherByCity(cityName: String) = suspendCoroutine { continuation ->
         weatherApi.getWeatherByCity(cityName).enqueue(object : Callback<JsonObject> {
             override fun onResponse(call: Call<JsonObject>, response: Response<JsonObject>) {
                 if (response.isSuccessful && response.body() != null) {
@@ -52,18 +57,17 @@ class WeatherRepository {
                         val json = response.body()!!
                         val location = extractLocationFromResponse(json)
                         val weatherData = parseWeatherData(json, location)
-                        callback(weatherData, null)
+                        continuation.resume(weatherData)
                     } catch (e: Exception) {
-                        
-                        callback(null, e)
+                        continuation.resumeWithException(e)
                     }
                 } else {
-                    callback(null, Exception("Error fetching weather data"))
+                    continuation.resumeWithException(Exception("Error fetching weather data"))
                 }
             }
             
             override fun onFailure(call: Call<JsonObject>, t: Throwable) {
-                callback(null, Exception(t))
+                continuation.resumeWithException(t)
             }
         })
     }

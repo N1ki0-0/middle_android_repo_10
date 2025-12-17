@@ -1,7 +1,6 @@
 package ru.yandex.buggyweatherapp.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -94,6 +93,7 @@ fun WeatherScreen(viewModel: WeatherViewModel, modifier: Modifier = Modifier) {
         
         if (isLoading && weatherData == null) {
             Text("Loading weather data...")
+            return
         }
         
         
@@ -119,7 +119,7 @@ fun WeatherScreen(viewModel: WeatherViewModel, modifier: Modifier = Modifier) {
 @Composable
 fun WeatherCard(
     weather: WeatherData,
-    cityName: String,
+    cityName: String?,
     onFavoriteClick: () -> Unit,
     onRefreshClick: () -> Unit
 ) {
@@ -139,7 +139,7 @@ fun WeatherCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = cityName.ifEmpty { weather.cityName },
+                    text = cityName?.ifEmpty { weather.cityName } ?: "Moscow",
                     style = MaterialTheme.typography.headlineMedium
                 )
                 
